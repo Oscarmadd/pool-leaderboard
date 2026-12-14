@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pool leaderboard</title>
-<meta name="claude:search" content="A pool league leaderboard for a group of friends playing one-on-one games. It ranks players by win percentage with Elo-style ratings, recent form and streaks, and shows rating over time, head-to-head records, how games ended and games per day. Felt-green sports scoreboard look, like a pub league table.">
+<meta name="claude:search" content="A pool league leaderboard for a group of friends playing one-on-one games. It ranks players by win percentage with Elo-style ratings, recent form and streaks, and shows a ratings table with recent change, head-to-head records, how games ended and games per day. Felt-green sports scoreboard look, like a pub league table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -61,6 +61,19 @@ svg text{fill:var(--mute);font:13px Barlow,sans-serif}
 .legend button{all:unset;display:inline-flex;gap:6px;align-items:center;cursor:pointer;min-height:32px}
 .legend button[aria-pressed=false]{opacity:.4}
 .legend button:focus-visible{outline:3px solid var(--hi)}
+.elo{display:grid;gap:4px}
+.er{display:grid;grid-template-columns:1.6em 5.5em minmax(0,1fr) 3.2em 3.4em;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.er:first-child{border-top:0}
+.er .n{font:700 22px "Barlow Condensed",sans-serif;color:var(--mute)}
+.er.top .n{color:var(--win)}
+.er .tr{position:relative;height:24px}
+.er .tr::before{content:"";position:absolute;left:50%;top:-6px;bottom:-6px;border-left:2px solid var(--line)}
+.er .tr i{position:absolute;top:2px;bottom:2px;border-radius:4px}
+.er .v{font:700 22px "Barlow Condensed",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
+.er .c{font-size:14px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.up{color:var(--win)}.dn{color:var(--loss)}.flat{color:var(--mute)}
+.eloax{display:grid;grid-template-columns:1.6em 5.5em minmax(0,1fr) 3.2em 3.4em;gap:10px;font-size:13px;color:var(--mute)}
+.eloax span:nth-child(3){display:flex;justify-content:space-between}
 .h2h td,.h2h th{text-align:center;padding:8px 6px}
 .h2h th:first-child,.h2h td:first-child{text-align:left;font:600 15px Barlow,sans-serif;color:var(--ink);width:auto}
 .h2h td.c{border-radius:6px;border:2px solid var(--card);font-weight:600}
@@ -107,10 +120,9 @@ footer{color:var(--mute);font-size:14px;padding:24px 0 40px}
       <p class="note" id="underNote" style="margin:10px 0 0"></p>
     </section>
     <section class="card">
-      <h2>Rating over time</h2>
-      <p class="note">Everyone starts at 1000. Beating a stronger player earns more points. Hover or tap the chart for each game.</p>
-      <div class="legend" id="legend"></div>
-      <div class="chartbox"><svg id="elo" height="300" role="img" aria-label="Rating of each player after every game"></svg><div class="tip" id="tip"></div></div>
+      <h2>Ratings</h2>
+      <p class="note">Everyone starts at 1000. Beating a stronger player earns more points, losing to a weaker one costs more. The arrow is the change on the last day each player played.</p>
+      <div class="elo" id="elo"></div>
     </section>
   </div>
 
@@ -211,38 +223,16 @@ function renderTable(){
   $("underNote").textContent=under.length?`Greyed out: fewer than ${minG} games, so not ranked yet.`:"";
 }
 
-function renderLegend(){
-  $("legend").innerHTML=P.map((p,i)=>`<button data-i="${i}" aria-pressed="${!hidden.has(p.name)}"><i class="dot" style="background:${p.color}"></i>${esc(p.short)}</button>`).join("");
-  $("legend").querySelectorAll("button").forEach(b=>b.onclick=()=>{const n=P[+b.dataset.i].name;hidden.has(n)?hidden.delete(n):hidden.add(n);renderLegend();drawElo()});
-}
 function drawElo(){
-  const svg=$("elo"),W=svg.clientWidth||600,H=300,m={l:40,r:56,t:10,b:28};
-  const shown=Object.values(stats).filter(s=>!hidden.has(s.p.name));
-  const vals=shown.flatMap(s=>s.hist.map(h=>h[1]));
-  let lo=Math.min(START,...vals),hi=Math.max(START,...vals);lo=Math.floor((lo-10)/25)*25;hi=Math.ceil((hi+10)/25)*25;
-  const N=games.length,x=n=>m.l+(W-m.l-m.r)*n/Math.max(N,1),y=v=>m.t+(H-m.t-m.b)*(hi-v)/(hi-lo||1);
-  let s="";
-  for(let v=lo;v<=hi;v+=25){const yy=y(v);s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${yy}" y2="${yy}" stroke="var(--line)" ${v==START?'stroke-width="2"':""}/><text x="${m.l-6}" y="${yy+4}" text-anchor="end">${v}</text>`}
-  const step=Math.max(1,Math.ceil(N/8));for(let n=0;n<=N;n+=step)s+=`<text x="${x(n)}" y="${H-8}" text-anchor="middle">${n}</text>`;
-  s+=`<text x="${W-m.r}" y="${H-8}" text-anchor="end"> </text>`;
-  const ends=[];
-  shown.forEach(st=>{const d=st.hist.map(([n,v],i)=>(i?"L":"M")+x(n).toFixed(1)+","+y(v).toFixed(1)).join("");
-    s+=`<path d="${d}" fill="none" stroke="${st.p.color}" stroke-width="2.5" stroke-linejoin="round"/>`;
-    const [n,v]=st.hist.at(-1);s+=`<circle cx="${x(n)}" cy="${y(v)}" r="4" fill="${st.p.color}" stroke="var(--card)" stroke-width="2"/>`;
-    ends.push({y:y(v),x:x(n),t:st.p.short})});
-  ends.sort((a,b)=>a.y-b.y);for(let i=1;i<ends.length;i++)if(ends[i].y-ends[i-1].y<15)ends[i].y=ends[i-1].y+15;
-  ends.forEach(e=>s+=`<text x="${e.x+8}" y="${e.y+4}" style="fill:var(--ink)">${esc(e.t)}</text>`);
-  s+=`<line id="cross" y1="${m.t}" y2="${H-m.b}" stroke="var(--mute)" stroke-dasharray="3 3" visibility="hidden"/><rect id="hit" x="${m.l}" y="0" width="${Math.max(0,W-m.l-m.r)}" height="${H}" fill="transparent"/>`;
-  svg.innerHTML=s;
-  const tip=$("tip"),cross=svg.querySelector("#cross"),hit=svg.querySelector("#hit");
-  const move=e=>{const r=svg.getBoundingClientRect(),px=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
-    let n=Math.round((px-m.l)/(W-m.l-m.r)*N);n=Math.min(N,Math.max(1,n));const g=games[n-1];if(!g)return;
-    cross.setAttribute("x1",x(n));cross.setAttribute("x2",x(n));cross.setAttribute("visibility","visible");
-    const loser=g.w==g.a?g.b:g.a;
-    tip.innerHTML=`<b>Game ${g.i} · ${esc(fmtDay(g.date))}</b><br>${esc(nameOf(g.w))} beat ${esc(nameOf(loser))}<br>${esc(g.r)}<br>${[g.w,loser].map(p=>esc(nameOf(p))+" "+Math.round(g.after[p])).join(" · ")}`;
-    tip.style.opacity=1;const tx=x(n)+12,tw=tip.offsetWidth;tip.style.left=(tx+tw>W?x(n)-tw-12:tx)+"px";tip.style.top="10px"};
-  hit.onmousemove=move;hit.ontouchstart=move;hit.ontouchmove=move;
-  hit.onmouseleave=()=>{tip.style.opacity=0;cross.setAttribute("visibility","hidden")};
+  const list=Object.values(stats).sort((a,b)=>b.rating-a.rating);
+  const span=Math.max(25,...list.map(x=>Math.abs(x.rating-START)))*1.1;
+  const rows=list.map((st,i)=>{
+    const lastDay=games.filter(g=>g.a==st.p.name||g.b==st.p.name).at(-1)?.date;
+    const before=games.filter(g=>g.date<lastDay&&(g.a==st.p.name||g.b==st.p.name)).at(-1);
+    const prev=before?before.after[st.p.name]:START,ch=Math.round(st.rating-prev);
+    const d=st.rating-START,w=Math.abs(d)/span*50,left=d>=0?50:50-w;
+    return `<div class="er ${i==0?"top":""}" title="${esc(st.p.short)}: ${Math.round(st.rating)} after ${st.g} games"><span class="n">${i+1}</span><span class="pl"><i class="dot" style="background:${st.p.color}"></i>${esc(st.p.short)}</span><span class="tr"><i style="left:${left}%;width:${Math.max(w,.6)}%;background:${d>=0?"var(--hi)":"var(--lo)"}"></i></span><span class="v">${Math.round(st.rating)}</span><span class="c ${ch>0?"up":ch<0?"dn":"flat"}">${ch>0?"▲"+ch:ch<0?"▼"+(-ch):"–"}</span></div>`});
+  $("elo").innerHTML=rows.join("")+`<div class="eloax"><span></span><span></span><span><span>below 1000</span><span>above</span></span><span></span><span></span></div>`;
 }
 
 function renderH2H(){
@@ -273,12 +263,11 @@ function renderRecent(){
     return `<li><span class="d">${esc(fmtDay(g.date))}</span><span><b>${esc(nameOf(g.w))}</b> beat ${esc(nameOf(l))}</span><span class="meta">${esc(g.r)}</span></li>`}).join("");
 }
 
-function renderAll(){compute();renderHeader();renderTable();renderLegend();drawElo();renderH2H();renderReasons();renderDays();renderRecent();
+function renderAll(){compute();renderHeader();renderTable();drawElo();renderH2H();renderReasons();renderDays();renderRecent();
   $("foot").textContent=`${games.length} games from games.csv · ratings use Elo with K = ${K}, everyone starts at ${START}.`}
 
 fetch("games.csv",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>{
   load(parseCSV(t));renderAll();
-  const ro=new ResizeObserver(()=>drawElo());ro.observe($("elo"));
 }).catch(e=>{$("lede").textContent="";$("err").innerHTML=`<p class="err">Couldn't load games.csv (${esc(e.message)}). It needs to sit next to this page.</p>`});
 }
 </script>
