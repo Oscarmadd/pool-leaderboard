@@ -12,3 +12,13 @@ GameIndex,Date,Player 1,Player 2,Winning Player,Reason for Game End
 ```
 
 Dates can be `2026-12-15` or `15/12/2026`. The winner must be spelled exactly like one of the two players. The page updates a minute or so after the commit.
+
+## Accounts and comments
+
+Players can log in with their name and a password, see their own stats under **My account**, and comment on any game. This uses a free Supabase project:
+
+1. In Supabase, open **SQL Editor**, paste all of `supabase/setup.sql` and click **Run**.
+2. **Authentication > Sign In / Providers > Email**: turn **Confirm email** off and save (logins use made-up addresses, so no email can be confirmed).
+3. Put the **Project URL** and the **anon / publishable key** (Project Settings > API) into `supabase-config.js`.
+
+A name can only be claimed once. If someone grabs the wrong name, delete their row in **Table Editor > profiles** and their user in **Authentication > Users**. There's no "forgot password" because there are no real emails: delete the user the same way and they can sign up again.
