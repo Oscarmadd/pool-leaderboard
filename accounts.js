@@ -10,7 +10,7 @@ const emailFor = player => `${slug(player)}@${loginDomain}`;
 if (supabaseUrl && supabaseKey) start().catch(e => console.error("Accounts unavailable:", e));
 
 async function start() {
-  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");
+  const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/+esm");
   const sb = createClient(supabaseUrl, supabaseKey);
   let me = null;           // { uid, player }
   let comments = {};       // GameIndex -> [comment]
