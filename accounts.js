@@ -15,6 +15,8 @@ async function start() {
   let me = null;           // { uid, player }
   let comments = {};       // GameIndex -> [comment]
   const open = new Set();  // GameIndex with its thread open
+  const removing = new Set(); // web-logged games with the remove form open
+  const savedPw = () => { try { return localStorage.getItem("poolEntryPw") || ""; } catch (e) { return ""; } };
 
   // ---------- log in / sign up dialog ----------
   const dlg = document.createElement("dialog");
@@ -84,7 +86,7 @@ async function start() {
     bar.hidden = false;
     const P = window.pool, ti = me && P?.tierInfo(me.player);
     bar.innerHTML = me
-      ? `<div class="btns"><button id="goAcct" type="button">My account</button><button id="logout" type="button">Log out</button></div>${ti ? `<div class="me"><div class="holo" id="holo"><div class="in">${P.badge(me.player, 112)}<span class="shine"></span></div></div>
+      ? `<div class="btns"><button id="goAcct" type="button">Profile</button><button id="logout" type="button">Log out</button></div>${ti ? `<div class="me"><div class="holo" id="holo"><div class="in">${P.badge(me.player, 112)}<span class="shine"></span></div></div>
           <div style="flex:1"><div><span class="who"></span> · <b style="color:${ti.t.c};filter:brightness(1.35)">${ti.t.n}</b></div>
           <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ti.pct * 100)}" aria-label="Progress to next rank"><i style="width:${ti.pct * 100}%;background:${ti.next ? ti.next.c : ti.t.c}"></i></div>
           <div class="sm">${ti.next ? `${ti.toNext} pts to ${ti.next.n}` : "Top rank"}${ti.toDrop != null ? ` · ${ti.toDrop} pts above dropping to ${P.TIERS[ti.i - 1].n}` : " · can't drop lower"}</div></div></div>`
@@ -102,7 +104,7 @@ async function start() {
         };
         h.onpointerleave = () => { inner.style.transform = ""; };
       }
-      $("goAcct").onclick = () => $("account").scrollIntoView({ behavior: "smooth" });
+      $("goAcct").onclick = () => { location.hash = "profile"; };
       $("logout").onclick = async () => { await sb.auth.signOut(); me = null; refresh(); };
     } else $("login").onclick = () => openAuth("login");
   }
@@ -110,9 +112,9 @@ async function start() {
   // ---------- my account ----------
   function renderAccount() {
     const sec = $("account"), P = window.pool;
-    if (!me || !P) { sec.hidden = true; return; }
+    if (!P) return;
+    if (!me) { sec.innerHTML = `<h2>Profile</h2><p class="note">Log in to see your rank, record, rivals and comments.</p><button class="btn" id="profLogin" type="button">Log in</button>`; $("profLogin").onclick = () => openAuth("login"); return; }
     const s = P.stats[me.player];
-    sec.hidden = false;
     if (!s) { sec.innerHTML = `<h2>My account</h2><p class="note">No games on the board yet for you.</p>`; return; }
     const ranked = P.rankList().filter(x => x.g >= P.minG()), rank = ranked.indexOf(s) + 1;
     const byRating = Object.values(P.stats).sort((a, b) => b.rating - a.rating).indexOf(s) + 1;
@@ -121,7 +123,7 @@ async function start() {
     const worst = opps.slice().sort((a, b) => a.share - b.share || b.l - a.l)[0];
     const mine = Object.values(comments).flat().filter(c => c.user_id == me.uid).length;
     const k = (v, t) => `<div><b>${P.esc(v)}</b><span>${P.esc(t)}</span></div>`;
-    sec.innerHTML = `<h2>My account · ${P.esc(me.player)}</h2>
+    sec.innerHTML = `<h2>Profile · ${P.esc(me.player)}</h2>
       <div class="kpis">${k(rank ? "#" + rank : "–", rank ? "on win %" : "not ranked yet")}${k(Math.round(s.pct * 100) + "%", `${s.w}–${s.l} from ${s.g} games`)}${k(Math.round(s.rating), `rating, #${byRating}`)}${k(s.streak || "–", "current streak")}${k(mine, "comments")}</div>
       ${(() => { const ti = P.tierInfo(me.player); return ti ? `<p class="note">Rank: <b>${ti.t.n}</b>. ${ti.next ? `${ti.toNext} points to ${ti.next.n}` : "You're at the top rank"}${ti.toDrop != null ? `, ${ti.toDrop} points above dropping to ${P.TIERS[ti.i - 1].n}` : ""}.${ti.streak >= 2 ? ` ${ti.streak} wins in a row.` : ""}</p>` : ""; })()}
       <p class="note">${best ? `Best record against <b>${P.esc(P.nameOf(best.n))}</b> (${best.w}–${best.l}).` : ""} ${worst && worst !== best ? `Toughest opponent: <b>${P.esc(P.nameOf(worst.n))}</b> (${worst.w}–${worst.l}).` : ""}</p>
@@ -149,9 +151,27 @@ async function start() {
     document.querySelectorAll("#recent li[data-g]").forEach(li => {
       const g = +li.dataset.g, list = comments[g] || [], th = li.querySelector(".thread"), cm = li.querySelector(".cm");
       cm.innerHTML = `<button type="button" aria-expanded="${open.has(g)}">${list.length ? `Comments (${list.length})` : "Comment"}</button>`;
-      cm.firstChild.onclick = () => { open.has(g) ? open.delete(g) : open.add(g); renderComments(); };
-      th.hidden = !open.has(g);
+      cm.firstChild.onclick = () => { open.has(g) ? open.delete(g) : open.add(g); removing.delete(g); renderComments(); };
+      if (li.dataset.web) {
+        const rb = document.createElement("button"); rb.type = "button"; rb.textContent = "Remove";
+        rb.onclick = () => { removing.has(g) ? removing.delete(g) : removing.add(g); open.delete(g); renderComments(); };
+        cm.appendChild(rb);
+      }
+      th.hidden = !open.has(g) && !removing.has(g);
       if (th.hidden) return;
+      if (removing.has(g)) {
+        th.innerHTML = `<form class="inline"><input type="password" placeholder="Entry password" aria-label="Entry password" required autocomplete="off"><button class="btn" type="submit">Remove game #${g}</button><button class="btn ghost" type="button">Cancel</button></form><p class="msg" role="status"></p>`;
+        const f = th.querySelector("form"), inp = f.querySelector("input");
+        inp.value = savedPw();
+        f.querySelector(".ghost").onclick = () => { removing.delete(g); renderComments(); };
+        f.onsubmit = async e => {
+          e.preventDefault();
+          const { error } = await sb.rpc("delete_game", { p_password: inp.value, p_game_index: g });
+          if (error) return say(th.querySelector(".msg"), /password/i.test(error.message) ? "Wrong password." : "Couldn't remove it: " + error.message, 1);
+          removing.delete(g); await loadWebGames();
+        };
+        return;
+      }
       th.innerHTML = (list.length ? list.map(c => `<p><span class="who">${P.esc(P.nameOf(c.player))}</span> ${P.esc(c.body)}
           <span class="meta">· ${c.at ? P.esc(c.at.toLocaleDateString("en-GB", { day: "numeric", month: "short" })) : "now"}</span>
           ${me && c.user_id == me.uid ? `<button class="linkbtn" data-del="${P.esc(c.id)}" type="button">Delete</button>` : ""}</p>`).join("")
@@ -184,11 +204,70 @@ async function start() {
     if (u) { const { data } = await sb.from("profiles").select("player").eq("id", u.id).maybeSingle(); if (data) me = { uid: u.id, player: data.player }; }
     refresh();
   }
+  // ---------- games logged on the site ----------
+  let pendingWeb = null;
+  async function loadWebGames() {
+    const { data, error } = await sb.from("games").select("game_index,played_on,player1,player2,winner,reason").order("game_index");
+    if (error) return console.error("Games:", error);
+    if (window.pool?.setWebGames) window.pool.setWebGames(data); else pendingWeb = data;
+  }
+  document.addEventListener("pool:ready", () => { if (pendingWeb) { const d = pendingWeb; pendingWeb = null; window.pool.setWebGames(d); } else renderLog(); });
+
+  const REASONS = ["Natural Win", "Potted Black Early", "Foul on Black", "Conceded"];
+  const NEW = "\u0000new";
+  const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
+  let lg = { date: today(), p1: "", p2: "", n1: "", n2: "", win: 0, reason: REASONS[0] };
+  $("logOff").hidden = true;
+  function renderLog() {
+    const P = window.pool; if (!P) return;
+    if (document.activeElement && $("logBox").contains(document.activeElement)) return; // don't rebuild while someone is typing
+    const names = P.P.map(p => p.name), e = P.esc;
+    const opts = sel => `<option value="">Choose…</option>${names.map(n => `<option ${n == sel ? "selected" : ""}>${e(n)}</option>`).join("")}<option value="${NEW}" ${sel == NEW ? "selected" : ""}>+ New player</option>`;
+    const nm = k => lg[k] == NEW ? lg["n" + k[1]].trim() : lg[k];
+    const a = nm("p1"), b = nm("p2");
+    $("logBox").innerHTML = `<form class="logf" id="logForm">
+      <div><label for="lgDate">Date</label><input type="date" id="lgDate" value="${e(lg.date)}" required></div>
+      <div><label for="lgP1">Player 1</label><select id="lgP1">${opts(lg.p1)}</select>${lg.p1 == NEW ? `<input id="lgN1" placeholder="Full name" value="${e(lg.n1)}" style="margin-top:6px">` : ""}</div>
+      <div><label for="lgP2">Player 2</label><select id="lgP2">${opts(lg.p2)}</select>${lg.p2 == NEW ? `<input id="lgN2" placeholder="Full name" value="${e(lg.n2)}" style="margin-top:6px">` : ""}</div>
+      <div><label for="lgReason">How it ended</label><select id="lgReason">${REASONS.map(r => `<option ${r == lg.reason ? "selected" : ""}>${r}</option>`).join("")}</select></div>
+      <div style="grid-column:1/-1"><label>Winner</label><div class="wins">${[a || "Player 1", b || "Player 2"].map((n, i) => `<button type="button" class="chip" data-w="${i + 1}" aria-pressed="${lg.win == i + 1}">${e(n)}</button>`).join("")}</div></div>
+      <div><label for="lgPw">Entry password</label><input type="password" id="lgPw" autocomplete="off" required></div>
+      <div><label style="display:flex;gap:8px;align-items:center;text-transform:none;letter-spacing:0;font-family:Barlow"><input type="checkbox" id="lgRem" style="min-height:0;width:18px;height:18px"> Remember on this device</label>
+        <button class="btn" type="submit" id="lgGo" style="width:100%">Log game</button></div>
+    </form><p class="msg" id="lgMsg" role="status"></p>`;
+    $("lgPw").value = savedPw(); $("lgRem").checked = !!savedPw();
+    $("lgDate").onchange = ev => lg.date = ev.target.value;
+    $("lgP1").onchange = ev => { lg.p1 = ev.target.value; lg.win = 0; renderLog(); };
+    $("lgP2").onchange = ev => { lg.p2 = ev.target.value; lg.win = 0; renderLog(); };
+    if ($("lgN1")) $("lgN1").oninput = ev => { lg.n1 = ev.target.value; };
+    if ($("lgN2")) $("lgN2").oninput = ev => { lg.n2 = ev.target.value; };
+    $("lgReason").onchange = ev => lg.reason = ev.target.value;
+    $("logBox").querySelectorAll("[data-w]").forEach(btn => btn.onclick = () => { lg.win = +btn.dataset.w; const pw = $("lgPw").value; renderLog(); $("lgPw").value = pw; });
+    $("logForm").onsubmit = async ev => {
+      ev.preventDefault();
+      const a = nm("p1"), b = nm("p2"), pw = $("lgPw").value, msg = $("lgMsg");
+      if (!a || !b) return say(msg, "Pick both players.", 1);
+      if (a.toLowerCase() == b.toLowerCase()) return say(msg, "A player can't play themselves.", 1);
+      if (!lg.win) return say(msg, "Pick who won.", 1);
+      $("lgGo").disabled = true;
+      const { data, error } = await sb.rpc("add_game", { p_password: pw, p_played_on: lg.date || today(), p_player1: a, p_player2: b, p_winner: lg.win == 1 ? a : b, p_reason: lg.reason, p_min_index: P.csvMax() + 1 });
+      $("lgGo").disabled = false;
+      if (error) return say(msg, /password/i.test(error.message) ? "Wrong entry password." : "Couldn't log it: " + error.message, 1);
+      try { $("lgRem").checked ? localStorage.setItem("poolEntryPw", pw) : localStorage.removeItem("poolEntryPw"); } catch (e) {}
+      const winner = lg.win == 1 ? a : b, loser = lg.win == 1 ? b : a;
+      lg = { ...lg, p1: "", p2: "", n1: "", n2: "", win: 0, reason: REASONS[0] };
+      document.activeElement?.blur();
+      await loadWebGames();
+      say($("lgMsg"), `Logged game #${data}: ${winner} beat ${loser}.`); $("lgMsg").classList.add("ok");
+    };
+  }
+  loadWebGames();
+
   sb.auth.onAuthStateChange((ev, session) => { if (ev == "INITIAL_SESSION" || ev == "SIGNED_IN" || ev == "SIGNED_OUT") setTimeout(() => loadMe(session?.user), 0); });
   loadComments();
-  setInterval(() => { if (!document.hidden) loadComments(); }, 60000);
+  setInterval(() => { if (!document.hidden) { loadComments(); if (!$("logBox").contains(document.activeElement)) loadWebGames(); } }, 60000);
 
-  function refresh() { renderBar(); renderAccount(); renderComments(); }
+  function refresh() { renderBar(); renderAccount(); renderComments(); renderLog(); }
   document.addEventListener("pool:ready", refresh);
   document.addEventListener("pool:games", renderComments);
   refresh();
