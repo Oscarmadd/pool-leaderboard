@@ -84,12 +84,11 @@ async function start() {
     bar.hidden = false;
     const P = window.pool, ti = me && P?.tierInfo(me.player);
     bar.innerHTML = me
-      ? `${ti ? `<div class="me"><div class="holo" id="holo"><div class="in">${P.badge(me.player, 64)}<span class="shine"></span></div></div>
+      ? `<div class="btns"><button id="goAcct" type="button">My account</button><button id="logout" type="button">Log out</button></div>${ti ? `<div class="me"><div class="holo" id="holo"><div class="in">${P.badge(me.player, 112)}<span class="shine"></span></div></div>
           <div style="flex:1"><div><span class="who"></span> · <b style="color:${ti.t.c};filter:brightness(1.35)">${ti.t.n}</b></div>
           <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ti.pct * 100)}" aria-label="Progress to next rank"><i style="width:${ti.pct * 100}%;background:${ti.next ? ti.next.c : ti.t.c}"></i></div>
           <div class="sm">${ti.next ? `${ti.toNext} pts to ${ti.next.n}` : "Top rank"}${ti.toDrop != null ? ` · ${ti.toDrop} pts above dropping to ${P.TIERS[ti.i - 1].n}` : " · can't drop lower"}</div></div></div>`
-        : `<span>Logged in as <span class="who"></span></span>`}
-        <button id="goAcct" type="button">My account</button><button id="logout" type="button">Log out</button>`
+        : `<span>Logged in as <span class="who"></span></span>`}`
       : `<button id="login" type="button">Log in</button>`;
     if (me) {
       bar.querySelector(".who").textContent = P?.nameOf(me.player) || me.player;
