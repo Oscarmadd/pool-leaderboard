@@ -86,7 +86,7 @@ async function start() {
     bar.hidden = false;
     const P = window.pool, ti = me && P?.tierInfo(me.player);
     bar.innerHTML = me
-      ? `<div class="btns"><button id="goAcct" type="button">Profile</button><button id="logout" type="button">Log out</button></div>${ti ? `<div class="me"><div class="holo" id="holo"><div class="in">${P.badge(me.player, 112)}<span class="shine"></span></div></div>
+      ? `<div class="btns"><button id="goAcct" type="button">Profile</button><button id="logout" type="button">Log out</button></div>${ti ? `<div class="me"><div class="holo" id="holo"><div class="in">${P.badge(me.player, 112)}<span class="sweep"></span><span class="shine"></span><span class="glare"></span></div></div>
           <div style="flex:1"><div><span class="who"></span> · <b style="color:${ti.t.c};filter:brightness(1.35)">${ti.t.n}</b></div>
           <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ti.pct * 100)}" aria-label="Progress to next rank"><i style="width:${ti.pct * 100}%;background:${ti.next ? ti.next.c : ti.t.c}"></i></div>
           <div class="sm">${ti.next ? `${ti.toNext} pts to ${ti.next.n}` : "Top rank"}${ti.toDrop != null ? ` · ${ti.toDrop} pts above dropping to ${P.TIERS[ti.i - 1].n}` : " · can't drop lower"}</div></div></div>`
@@ -99,8 +99,8 @@ async function start() {
         const inner = h.firstElementChild;
         h.onpointermove = e => {
           const r = h.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
-          inner.style.transform = `rotateY(${(x - .5) * 40}deg) rotateX(${(.5 - y) * 40}deg) scale(1.12)`;
-          inner.style.setProperty("--mx", x * 100 + "%"); inner.style.setProperty("--my", y * 100 + "%");
+          inner.style.transform = `rotateY(${(x - .5) * 50}deg) rotateX(${(.5 - y) * 50}deg) scale(1.15)`;
+          inner.style.setProperty("--mx", x * 100 + "%"); inner.style.setProperty("--my", y * 100 + "%"); inner.style.setProperty("--gx", (30 + x * 40) + "%"); inner.style.setProperty("--gy", (25 + y * 50) + "%");
         };
         h.onpointerleave = () => { inner.style.transform = ""; };
       }
@@ -218,9 +218,9 @@ async function start() {
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   let lg = { date: today(), p1: "", p2: "", n1: "", n2: "", win: 0, reason: REASONS[0] };
   $("logOff").hidden = true;
-  function renderLog() {
+  function renderLog(force) {
     const P = window.pool; if (!P) return;
-    if (document.activeElement && $("logBox").contains(document.activeElement)) return; // don't rebuild while someone is typing
+    if (!force && document.activeElement && $("logBox").contains(document.activeElement)) return; // don't rebuild while someone is typing
     const names = P.P.map(p => p.name), e = P.esc;
     const opts = sel => `<option value="">Choose…</option>${names.map(n => `<option ${n == sel ? "selected" : ""}>${e(n)}</option>`).join("")}<option value="${NEW}" ${sel == NEW ? "selected" : ""}>+ New player</option>`;
     const nm = k => lg[k] == NEW ? lg["n" + k[1]].trim() : lg[k];
@@ -237,12 +237,13 @@ async function start() {
     </form><p class="msg" id="lgMsg" role="status"></p>`;
     $("lgPw").value = savedPw(); $("lgRem").checked = !!savedPw();
     $("lgDate").onchange = ev => lg.date = ev.target.value;
-    $("lgP1").onchange = ev => { lg.p1 = ev.target.value; lg.win = 0; renderLog(); };
-    $("lgP2").onchange = ev => { lg.p2 = ev.target.value; lg.win = 0; renderLog(); };
+    const keepPw = fn => ev => { const pw = $("lgPw").value, rem = $("lgRem").checked, id = ev.target.id; fn(ev); renderLog(true); $("lgPw").value = pw; $("lgRem").checked = rem; $(id)?.focus(); };
+    $("lgP1").onchange = keepPw(ev => { lg.p1 = ev.target.value; lg.win = 0; });
+    $("lgP2").onchange = keepPw(ev => { lg.p2 = ev.target.value; lg.win = 0; });
     if ($("lgN1")) $("lgN1").oninput = ev => { lg.n1 = ev.target.value; };
     if ($("lgN2")) $("lgN2").oninput = ev => { lg.n2 = ev.target.value; };
     $("lgReason").onchange = ev => lg.reason = ev.target.value;
-    $("logBox").querySelectorAll("[data-w]").forEach(btn => btn.onclick = () => { lg.win = +btn.dataset.w; const pw = $("lgPw").value; renderLog(); $("lgPw").value = pw; });
+    $("logBox").querySelectorAll("[data-w]").forEach(btn => btn.onclick = () => { lg.win = +btn.dataset.w; const pw = $("lgPw").value, rem = $("lgRem").checked; renderLog(true); $("lgPw").value = pw; $("lgRem").checked = rem; $("logBox").querySelector(`[data-w="${lg.win}"]`)?.focus(); });
     $("logForm").onsubmit = async ev => {
       ev.preventDefault();
       const a = nm("p1"), b = nm("p2"), pw = $("lgPw").value, msg = $("lgMsg");

@@ -163,8 +163,16 @@ input,select{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px;border:1
 .holo{perspective:500px;flex:none;width:112px;height:112px}
 .holo .in{position:relative;width:100%;height:100%;transition:transform .25s ease-out;transform-style:preserve-3d;border-radius:50%}
 .holo .badge{width:112px;height:112px;filter:drop-shadow(0 6px 10px rgba(0,0,0,.6))}
-.holo .shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s;mix-blend-mode:overlay;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.95),rgba(255,255,255,0) 55%)}
+.holo .shine,.holo .sweep{position:absolute;inset:0;pointer-events:none;clip-path:polygon(50% 18.75%,77% 34.4%,77% 65.6%,50% 81.25%,23% 65.6%,23% 34.4%)}
+.holo .shine{opacity:0;transition:opacity .25s;mix-blend-mode:color-dodge;background:linear-gradient(115deg,rgba(255,0,150,.55),rgba(0,220,255,.55),rgba(197,242,58,.55),rgba(255,180,0,.55),rgba(255,0,150,.55));background-size:300% 300%;background-position:var(--mx,50%) var(--my,50%)}
+.holo .glare{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;clip-path:polygon(50% 18.75%,77% 34.4%,77% 65.6%,50% 81.25%,23% 65.6%,23% 34.4%);
+ background:radial-gradient(circle at var(--gx,50%) var(--gy,50%),rgba(255,255,255,.9),rgba(255,255,255,.4) 12%,rgba(255,255,255,0) 30%),
+ linear-gradient(115deg,transparent calc(var(--gx,50%) - 14%),rgba(255,255,255,.55) var(--gx,50%),transparent calc(var(--gx,50%) + 14%))}
+.holo:hover .glare{opacity:1}
 .holo:hover .shine{opacity:1}
+.holo .sweep::before{content:"";position:absolute;top:-20%;bottom:-20%;width:40%;left:-60%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.95) 45%,rgba(255,255,255,.95) 55%,transparent);transform:skewX(-18deg);animation:sweep 2.6s ease-in-out infinite}
+@keyframes sweep{0%,40%{left:-60%}80%,100%{left:130%}}
+.holo:hover .sweep{display:none}
 .kpis{display:flex;flex-wrap:wrap;gap:10px 36px;margin:8px 0 12px}
 .kpis b{display:block;font:700 34px/1 var(--hd)}.kpis span{color:var(--mute);font-size:13px;text-transform:uppercase;font-family:var(--hd);letter-spacing:.06em}
 dialog{border:1px solid var(--line);border-top:3px solid var(--acc);background:#101411;color:var(--ink);padding:22px;width:min(400px,92vw)}
@@ -173,7 +181,7 @@ dialog label{display:block;font:600 13px var(--hd);text-transform:uppercase;lett
 dialog input,dialog select{width:100%}
 footer{color:var(--mute);font-size:13px;padding:28px 0 40px}
 @media(max-width:600px){table{font-size:14px}th,td{padding:8px 5px}.hide-s{display:none}}
-@media(prefers-reduced-motion:reduce){.fl path{animation:none}.tab{animation:none}.holo .in{transition:none}.menu a{transition:none}}
+@media(prefers-reduced-motion:reduce){.holo .sweep{display:none}.fl path{animation:none}.tab{animation:none}.holo .in{transition:none}.menu a{transition:none}}
 </style>
 </head>
 <body>
@@ -193,7 +201,7 @@ footer{color:var(--mute);font-size:13px;padding:28px 0 40px}
   <div class="hero">
     <div>
       <p class="kicker" id="kicker">Leaderboard</p>
-      <h1 id="headline">Pool leaderboard</h1>
+      <h1 id="headline">The standings</h1>
       <p class="lede" id="lede">Loading games…</p>
       <div class="figs" id="figs"></div>
     </div>
@@ -345,8 +353,8 @@ function renderHeader(){
   const ranked=rankList(),lead=ranked.find(s=>s.g>=minG)||ranked[0];
   const byRating=Object.values(stats).sort((a,b)=>b.rating-a.rating)[0];
   const lastDay=games.at(-1)?.date;if(!games.length){$("lede").textContent="No games yet.";return}
-  $("headline").textContent=lead?`${lead.p.short} tops the table at ${Math.round(lead.pct*100)}%`:"Pool leaderboard";
-  $("lede").textContent=lead?`${byRating===lead?"They also hold":byRating.p.short+" holds"} the highest rating, ${Math.round(byRating.rating)}. One-on-one games, ${games.length} played since ${fmtDay(games[0].date)}.`:"No games yet.";
+  const lg=games.at(-1),lost=lg.w==lg.a?lg.b:lg.a;
+  $("lede").textContent=`${P.length} players, ${games.length} games since ${fmtDay(games[0].date)}. Latest: ${nameOf(lg.w)} beat ${nameOf(lost)} on ${fmtDay(lg.date)}.`;
   const today=games.filter(g=>g.date==lastDay).length;
   $("figs").innerHTML=[[games.length,"games played"],[P.length,"players"],[lastDay?fmtDay(lastDay):"–","last played"],[today,"games that day"]]
     .map(([b,s])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join("");
@@ -423,7 +431,8 @@ const TABS=["leaderboard","matches","rivals","stats","profile"];
 function showTab(){const t=TABS.includes(location.hash.slice(1))?location.hash.slice(1):"leaderboard";
   TABS.forEach(x=>$("tab-"+x).classList.toggle("on",x==t));
   document.querySelectorAll("#menu a").forEach(a=>a.getAttribute("href")=="#"+t?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
-  $("kicker").textContent=$("menu").querySelector(`a[href="#${t}"]`).textContent;}
+  $("kicker").textContent=$("menu").querySelector(`a[href="#${t}"]`).textContent;
+  $("headline").textContent={leaderboard:"The standings",matches:"Every game, logged",rivals:"Who beats who",stats:"Numbers from the table",profile:"Your record"}[t];}
 addEventListener("hashchange",showTab);showTab();
 addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName)||document.querySelector("dialog[open]"))return;
   const k=e.key.toLowerCase();if(k!="q"&&k!="e")return;const cur=TABS.indexOf(location.hash.slice(1));const i=((cur<0?0:cur)+(k=="e"?1:-1)+TABS.length)%TABS.length;location.hash=TABS[i]});
