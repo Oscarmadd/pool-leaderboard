@@ -82,11 +82,27 @@ async function start() {
   const bar = $("acctBar");
   function renderBar() {
     bar.hidden = false;
+    const P = window.pool, ti = me && P?.tierInfo(me.player);
     bar.innerHTML = me
-      ? `<span>Logged in as <b></b></span><button id="goAcct" type="button">My account</button><button id="logout" type="button">Log out</button>`
+      ? `${ti ? `<div class="me"><div class="holo" id="holo"><div class="in">${P.badge(me.player, 64)}<span class="shine"></span></div></div>
+          <div style="flex:1"><div><span class="who"></span> · <b style="color:${ti.t.c};filter:brightness(1.35)">${ti.t.n}</b></div>
+          <div class="prog" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(ti.pct * 100)}" aria-label="Progress to next rank"><i style="width:${ti.pct * 100}%;background:${ti.next ? ti.next.c : ti.t.c}"></i></div>
+          <div class="sm">${ti.next ? `${ti.toNext} pts to ${ti.next.n}` : "Top rank"}${ti.toDrop != null ? ` · ${ti.toDrop} pts above dropping to ${P.TIERS[ti.i - 1].n}` : " · can't drop lower"}</div></div></div>`
+        : `<span>Logged in as <span class="who"></span></span>`}
+        <button id="goAcct" type="button">My account</button><button id="logout" type="button">Log out</button>`
       : `<button id="login" type="button">Log in</button>`;
     if (me) {
-      bar.querySelector("b").textContent = window.pool?.nameOf(me.player) || me.player;
+      bar.querySelector(".who").textContent = P?.nameOf(me.player) || me.player;
+      const h = $("holo");
+      if (h && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const inner = h.firstElementChild;
+        h.onpointermove = e => {
+          const r = h.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+          inner.style.transform = `rotateY(${(x - .5) * 40}deg) rotateX(${(.5 - y) * 40}deg) scale(1.12)`;
+          inner.style.setProperty("--mx", x * 100 + "%"); inner.style.setProperty("--my", y * 100 + "%");
+        };
+        h.onpointerleave = () => { inner.style.transform = ""; };
+      }
       $("goAcct").onclick = () => $("account").scrollIntoView({ behavior: "smooth" });
       $("logout").onclick = async () => { await sb.auth.signOut(); me = null; refresh(); };
     } else $("login").onclick = () => openAuth("login");
@@ -108,6 +124,7 @@ async function start() {
     const k = (v, t) => `<div><b>${P.esc(v)}</b><span>${P.esc(t)}</span></div>`;
     sec.innerHTML = `<h2>My account · ${P.esc(me.player)}</h2>
       <div class="kpis">${k(rank ? "#" + rank : "–", rank ? "on win %" : "not ranked yet")}${k(Math.round(s.pct * 100) + "%", `${s.w}–${s.l} from ${s.g} games`)}${k(Math.round(s.rating), `rating, #${byRating}`)}${k(s.streak || "–", "current streak")}${k(mine, "comments")}</div>
+      ${(() => { const ti = P.tierInfo(me.player); return ti ? `<p class="note">Rank: <b>${ti.t.n}</b>. ${ti.next ? `${ti.toNext} points to ${ti.next.n}` : "You're at the top rank"}${ti.toDrop != null ? `, ${ti.toDrop} points above dropping to ${P.TIERS[ti.i - 1].n}` : ""}.${ti.streak >= 2 ? ` ${ti.streak} wins in a row.` : ""}</p>` : ""; })()}
       <p class="note">${best ? `Best record against <b>${P.esc(P.nameOf(best.n))}</b> (${best.w}–${best.l}).` : ""} ${worst && worst !== best ? `Toughest opponent: <b>${P.esc(P.nameOf(worst.n))}</b> (${worst.w}–${worst.l}).` : ""}</p>
       <details><summary class="linkbtn">Change password</summary>
         <form id="pwForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">

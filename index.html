@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Pool leaderboard</title>
-<meta name="claude:search" content="A pool league leaderboard for a group of friends playing one-on-one games. It ranks players by win percentage with Elo-style ratings, recent form and streaks, and shows a ratings table with recent change, head-to-head records, how games ended and games per day. Felt-green sports scoreboard look, like a pub league table.">
+<meta name="claude:search" content="A pool league leaderboard for a group of friends playing one-on-one games, with Bronze to Master rank badges. It ranks players by win percentage with Elo-style ratings, recent form and streaks, and shows a ratings table with recent change, head-to-head records, how games ended and games per day. Felt-green sports scoreboard look, like a pub league table.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -47,13 +47,28 @@ td:first-child{font:700 22px "Barlow Condensed",sans-serif;color:var(--mute);wid
 tr.top td:first-child{color:var(--win)}
 .pl{display:inline-flex;align-items:center;gap:8px;font-weight:600}
 .dot{width:12px;height:12px;border-radius:50%;flex:none}
+.badge{flex:none;display:block}
+.tier{display:block;font-size:12px;font-weight:600;line-height:1.1}
+.tiers{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;margin:0 0 10px}
+.tiers span{display:inline-flex;align-items:center;gap:5px}.tiers b{font-weight:600;color:var(--mute)}
+.rg{display:inline-block;width:12px;height:12px;border-radius:50%;border:3px solid;margin:0 2px 0 6px;vertical-align:-1px}
+.me{display:flex;align-items:center;gap:12px;background:rgba(0,0,0,.18);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:8px 14px 8px 8px;color:#fff;min-width:240px}
+.me .who{font-weight:600}.me .sm{font-size:13px;color:#d7efe2}
+.prog{height:8px;border-radius:99px;background:rgba(255,255,255,.2);overflow:hidden;margin:4px 0 2px}
+.prog i{display:block;height:100%;border-radius:99px}
+.holo{perspective:500px;flex:none;width:64px;height:64px}
+.holo .in{position:relative;width:100%;height:100%;transition:transform .25s ease-out;transform-style:preserve-3d;border-radius:50%}
+.holo .badge{width:64px;height:64px}
+.holo .shine{position:absolute;inset:0;border-radius:50%;pointer-events:none;opacity:0;transition:opacity .2s;mix-blend-mode:overlay;background:radial-gradient(circle at var(--mx,50%) var(--my,50%),rgba(255,255,255,.95),rgba(255,255,255,0) 55%)}
+.holo:hover .shine{opacity:1}
+@media(prefers-reduced-motion:reduce){.holo .in{transition:none}}
 .pct{font:700 20px "Barlow Condensed",sans-serif}
 .form{display:inline-flex;gap:3px}
 .form i{width:18px;height:18px;border-radius:4px;font:700 12px/18px Barlow,sans-serif;font-style:normal;text-align:center;color:#fff}
 .form .w{background:var(--win)}.form .l{background:var(--loss)}
 .under{color:var(--mute)}
 .under td{font-weight:400}
-svg{display:block;width:100%;overflow:visible}
+svg{overflow:visible}
 svg text{fill:var(--mute);font:13px Barlow,sans-serif}
 .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--card);border-radius:8px;padding:8px 10px;font-size:14px;line-height:1.35;max-width:240px;opacity:0;transition:opacity .1s;z-index:2}
 .chartbox{position:relative}
@@ -62,7 +77,7 @@ svg text{fill:var(--mute);font:13px Barlow,sans-serif}
 .legend button[aria-pressed=false]{opacity:.4}
 .legend button:focus-visible{outline:3px solid var(--hi)}
 .elo{display:grid;gap:4px}
-.er{display:grid;grid-template-columns:1.6em 5.5em minmax(0,1fr) 3.2em 3.4em;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.er{display:grid;grid-template-columns:1.6em 6.5em minmax(0,1fr) 3.2em 3.4em;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
 .er:first-child{border-top:0}
 .er .n{font:700 22px "Barlow Condensed",sans-serif;color:var(--mute)}
 .er.top .n{color:var(--win)}
@@ -72,7 +87,7 @@ svg text{fill:var(--mute);font:13px Barlow,sans-serif}
 .er .v{font:700 22px "Barlow Condensed",sans-serif;text-align:right;font-variant-numeric:tabular-nums}
 .er .c{font-size:14px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
 .up{color:var(--win)}.dn{color:var(--loss)}.flat{color:var(--mute)}
-.eloax{display:grid;grid-template-columns:1.6em 5.5em minmax(0,1fr) 3.2em 3.4em;gap:10px;font-size:13px;color:var(--mute)}
+.eloax{display:grid;grid-template-columns:1.6em 6.5em minmax(0,1fr) 3.2em 3.4em;gap:10px;font-size:13px;color:var(--mute)}
 .eloax span:nth-child(3){display:flex;justify-content:space-between}
 .h2h td,.h2h th{text-align:center;padding:8px 6px}
 .h2h th:first-child,.h2h td:first-child{text-align:left;font:600 15px Barlow,sans-serif;color:var(--ink);width:auto}
@@ -103,7 +118,7 @@ input,select,textarea{font:16px Barlow,sans-serif;min-height:44px;padding:0 10px
 .btn{min-height:44px;padding:0 18px;border:0;border-radius:10px;background:var(--felt);color:#fff;font:600 16px Barlow,sans-serif;cursor:pointer}
 .btn:disabled{opacity:.5}
 .btn.ghost{background:var(--chip);color:var(--ink);border:1px solid var(--line)}
-.acct{display:flex;justify-content:flex-end;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:15px}
+.acct{display:flex;justify-content:flex-end;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px;font-size:15px;color:#fff}
 .acct button{min-height:40px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.4);background:rgba(255,255,255,.14);color:#fff;font:600 15px Barlow,sans-serif;cursor:pointer}
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink);padding:20px;width:min(380px,92vw)}
 dialog::backdrop{background:rgba(0,0,0,.5)}
@@ -145,6 +160,7 @@ footer{color:var(--mute);font-size:14px;padding:24px 0 40px}
     <section class="card">
       <h2>Ratings</h2>
       <p class="note">Everyone starts at 1000. Beating a stronger player earns more points, losing to a weaker one costs more. The arrow is the change on the last day each player played.</p>
+      <div class="tiers" id="tiers"></div>
       <div class="elo" id="elo"></div>
     </section>
   </div>
@@ -218,9 +234,26 @@ function compute(){
     [[A,g.b,sa],[B,g.a,1-sa]].forEach(([S,opp,won])=>{S.g++;S.w+=won;S.res.push(won);(S.h2h[opp]??={w:0,l:0})[won?"w":"l"]++});
   });
   Object.values(stats).forEach(s=>{s.l=s.g-s.w;s.pct=s.g?s.w/s.g:0;
-    let k=0;const last=s.res.at(-1);for(let i=s.res.length-1;i>=0&&s.res[i]===last;i--)k++;s.streak=s.res.length?(last?"W":"L")+k:"";});
+    let k=0;const last=s.res.at(-1);for(let i=s.res.length-1;i>=0&&s.res[i]===last;i--)k++;s.streak=s.res.length?(last?"W":"L")+k:"";s.winStreak=last?k:0;});
 }
 const nameOf=n=>stats[n]?.p.short||n;
+// Ranks: fixed rating thresholds. Everyone starts at 1000 (Gold). Bands widen at the top because ratings spread out as more games are played.
+const TIERS=[{n:"Bronze",min:-Infinity,c:"#b8733a"},{n:"Silver",min:975,c:"#9aa4ad"},{n:"Gold",min:995,c:"#e0a800"},{n:"Platinum",min:1020,c:"#2bb3a3"},{n:"Diamond",min:1050,c:"#3d8bfd"},{n:"Master",min:1100,c:"#8b3fe0"}];
+function tierInfo(name){
+  const s=stats[name];if(!s)return null;const r=s.rating;let i=0;while(i<TIERS.length-1&&r>=TIERS[i+1].min)i++;
+  const t=TIERS[i],nx=TIERS[i+1],lo=i?t.min:TIERS[1].min-30;
+  return{t,i,next:nx,toNext:nx?Math.ceil(nx.min-r):0,toDrop:i?Math.floor(r-t.min)+1:null,pct:nx?Math.max(0,Math.min(1,(r-lo)/(nx.min-lo))):1,streak:s.winStreak};
+}
+const ringFor=k=>k>=5?["#9b4dff","5+ win streak"]:k>=3?["#f47a20","3 win streak"]:k>=2?["#f5c400","2 win streak"]:null;
+function badge(name,size=22){
+  const ti=tierInfo(name);if(!ti)return"";const ring=ringFor(ti.streak),c=ti.t.c,id="g"+Math.random().toString(36).slice(2,8);
+  const tip=`${ti.t.n}${ring?" · "+(ti.streak)+" wins in a row":""}`;
+  return `<svg class="badge" width="${size}" height="${size}" viewBox="0 0 40 40" role="img" aria-label="${esc(tip)}"><title>${esc(tip)}</title>
+<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient></defs>
+${ring?`<circle cx="20" cy="20" r="18" fill="none" stroke="${ring[0]}" stroke-width="3.5"/>`:""}
+<path d="M20 6 L31 12.5 V27.5 L20 34 L9 27.5 V12.5 Z" fill="${c}"/><path d="M20 6 L31 12.5 V27.5 L20 34 L9 27.5 V12.5 Z" fill="url(#${id})"/>
+<path d="M20 12 L25.5 15.2 V24.8 L20 28 L14.5 24.8 V15.2 Z" fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="1.6"/></svg>`;
+}
 
 function renderHeader(){
   const ranked=rankList(),lead=ranked.find(s=>s.g>=minG)||ranked[0];
@@ -243,7 +276,7 @@ function renderTable(){
   q.sort(sorters[sortKey]);
   const cols=[["rank","#"],[null,"Player"],["g","Played",1],["w","W–L"],["rank","Win %"],["rating","Rating"],[null,"Last 5",1],[null,"Streak",1]];
   const th=cols.map(([k,t,s],i)=>`<th class="${s?"hide-s":""}">${k&&i!=0?`<button data-k="${k}" ${k==sortKey&&!(k=="rank"&&i==0)?'aria-sort="descending"':""}>${t}</button>`:t}</th>`).join("");
-  const row=(s,cls)=>`<tr class="${cls}"><td>${cls=="under"?"–":s.rank}</td><td><span class="pl"><i class="dot" style="background:${s.p.color}"></i>${esc(s.p.short)}</span></td><td class="hide-s">${s.g}</td><td>${s.w}–${s.l}</td><td class="pct">${Math.round(s.pct*100)}%</td><td>${Math.round(s.rating)}</td><td class="hide-s"><span class="form">${s.res.slice(-5).map(r=>`<i class="${r?"w":"l"}">${r?"W":"L"}</i>`).join("")}</span></td><td class="hide-s">${s.streak}</td></tr>`;
+  const row=(s,cls)=>`<tr class="${cls}"><td>${cls=="under"?"–":s.rank}</td><td><span class="pl">${badge(s.p.name)}<span>${esc(s.p.short)}<small class="tier" style="color:${tierInfo(s.p.name).t.c}">${tierInfo(s.p.name).t.n}</small></span></span></td><td class="hide-s">${s.g}</td><td>${s.w}–${s.l}</td><td class="pct">${Math.round(s.pct*100)}%</td><td>${Math.round(s.rating)}</td><td class="hide-s"><span class="form">${s.res.slice(-5).map(r=>`<i class="${r?"w":"l"}">${r?"W":"L"}</i>`).join("")}</span></td><td class="hide-s">${s.streak}</td></tr>`;
   $("table").innerHTML=`<thead><tr>${th}</tr></thead><tbody>${q.map(s=>row(s,s.rank==1?"top":"")).join("")}${under.map(s=>row(s,"under")).join("")}</tbody>`;
   $("table").querySelectorAll("th button").forEach(b=>b.onclick=()=>{sortKey=b.dataset.k;renderTable()});
   $("underNote").textContent=under.length?`Greyed out: fewer than ${minG} games, so not ranked yet.`:"";
@@ -257,14 +290,15 @@ function drawElo(){
     const before=games.filter(g=>g.date<lastDay&&(g.a==st.p.name||g.b==st.p.name)).at(-1);
     const prev=before?before.after[st.p.name]:START,ch=Math.round(st.rating-prev);
     const d=st.rating-START,w=Math.abs(d)/span*50,left=d>=0?50:50-w;
-    return `<div class="er ${i==0?"top":""}" title="${esc(st.p.short)}: ${Math.round(st.rating)} after ${st.g} games"><span class="n">${i+1}</span><span class="pl"><i class="dot" style="background:${st.p.color}"></i>${esc(st.p.short)}</span><span class="tr"><i style="left:${left}%;width:${Math.max(w,.6)}%;background:${d>=0?"var(--hi)":"var(--lo)"}"></i></span><span class="v">${Math.round(st.rating)}</span><span class="c ${ch>0?"up":ch<0?"dn":"flat"}">${ch>0?"▲"+ch:ch<0?"▼"+(-ch):"–"}</span></div>`});
+    return `<div class="er ${i==0?"top":""}" title="${esc(st.p.short)}: ${Math.round(st.rating)} after ${st.g} games"><span class="n">${i+1}</span><span class="pl">${badge(st.p.name)}${esc(st.p.short)}</span><span class="tr"><i style="left:${left}%;width:${Math.max(w,.6)}%;background:${d>=0?"var(--hi)":"var(--lo)"}"></i></span><span class="v">${Math.round(st.rating)}</span><span class="c ${ch>0?"up":ch<0?"dn":"flat"}">${ch>0?"▲"+ch:ch<0?"▼"+(-ch):"–"}</span></div>`});
+  $("tiers").innerHTML=TIERS.map((t,i)=>`<span><svg width="12" height="12" viewBox="0 0 40 40"><path d="M20 4 L33 11.5 V28.5 L20 36 L7 28.5 V11.5 Z" fill="${t.c}"/></svg>${t.n} <b>${i?t.min+"+":"under "+TIERS[1].min}</b></span>`).join("")+`<span class="meta">Rings: <i class="rg" style="border-color:#f5c400"></i>2 wins in a row <i class="rg" style="border-color:#f47a20"></i>3 <i class="rg" style="border-color:#9b4dff"></i>5+</span>`;
   $("elo").innerHTML=rows.join("")+`<div class="eloax"><span></span><span></span><span><span>below 1000</span><span>above</span></span><span></span><span></span></div>`;
 }
 
 function renderH2H(){
   const ps=Object.values(stats).sort((a,b)=>b.g-a.g);
   let t=`<thead><tr><th></th>${ps.map(s=>`<th>${esc(s.p.short)}</th>`).join("")}</tr></thead><tbody>`;
-  ps.forEach(r=>{t+=`<tr><td><span class="pl"><i class="dot" style="background:${r.p.color}"></i>${esc(r.p.short)}</span></td>`;
+  ps.forEach(r=>{t+=`<tr><td><span class="pl">${badge(r.p.name)}${esc(r.p.short)}</span></td>`;
     ps.forEach(c=>{if(r==c){t+=`<td class="self">–</td>`;return}const h=r.h2h[c.p.name];if(!h){t+=`<td class="c meta">·</td>`;return}
       const share=h.w/(h.w+h.l),mix=Math.round(Math.abs(share-.5)*2*70),base=share>.5?"var(--hi)":share<.5?"var(--lo)":"var(--mid)";
       const bg=share==.5?"var(--mid)":`color-mix(in srgb,${base} ${mix+12}%,var(--mid))`;
@@ -295,7 +329,7 @@ function renderRecent(){
 $("more").onclick=()=>{shownGames+=20;renderRecent()};
 
 function renderAll(){compute();renderHeader();renderTable();drawElo();renderH2H();renderReasons();renderDays();renderRecent();
-  window.pool={games,stats,P,nameOf,fmtDay,esc,rankList,minG:()=>minG};document.dispatchEvent(new Event("pool:ready"));
+  window.pool={games,stats,P,nameOf,fmtDay,esc,rankList,minG:()=>minG,badge,tierInfo,TIERS};document.dispatchEvent(new Event("pool:ready"));
   $("foot").textContent=`${games.length} games from games.csv · ratings use Elo with K = ${K}, everyone starts at ${START}.`}
 
 fetch("games.csv",{cache:"no-store"}).then(r=>{if(!r.ok)throw new Error(r.status);return r.text()}).then(t=>{
