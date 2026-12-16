@@ -214,7 +214,7 @@ async function start() {
   document.addEventListener("pool:ready", () => { if (pendingWeb) { const d = pendingWeb; pendingWeb = null; window.pool.setWebGames(d); } else renderLog(); });
 
   const REASONS = ["Natural Win", "Potted Black Early", "Foul on Black", "Conceded"];
-  const NEW = "\u0000new";
+  const NEW = "__new_player__";
   const today = () => { const d = new Date(); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   let lg = { date: today(), p1: "", p2: "", n1: "", n2: "", win: 0, reason: REASONS[0] };
   $("logOff").hidden = true;
@@ -237,11 +237,13 @@ async function start() {
     </form><p class="msg" id="lgMsg" role="status"></p>`;
     $("lgPw").value = savedPw(); $("lgRem").checked = !!savedPw();
     $("lgDate").onchange = ev => lg.date = ev.target.value;
-    const keepPw = fn => ev => { const pw = $("lgPw").value, rem = $("lgRem").checked, id = ev.target.id; fn(ev); renderLog(true); $("lgPw").value = pw; $("lgRem").checked = rem; $(id)?.focus(); };
+    const keepPw = fn => ev => { const pw = $("lgPw").value, rem = $("lgRem").checked, id = ev.target.id; fn(ev); renderLog(true); $("lgPw").value = pw; $("lgRem").checked = rem;
+      const n = id == "lgP1" ? $("lgN1") : $("lgN2"); (ev.target.value == NEW && n ? n : $(id))?.focus(); };
     $("lgP1").onchange = keepPw(ev => { lg.p1 = ev.target.value; lg.win = 0; });
     $("lgP2").onchange = keepPw(ev => { lg.p2 = ev.target.value; lg.win = 0; });
-    if ($("lgN1")) $("lgN1").oninput = ev => { lg.n1 = ev.target.value; };
-    if ($("lgN2")) $("lgN2").oninput = ev => { lg.n2 = ev.target.value; };
+    const winLabel = k => { const btn = $("logBox").querySelector(`[data-w="${k}"]`); if (btn) btn.textContent = nm("p" + k) || "Player " + k; };
+    if ($("lgN1")) $("lgN1").oninput = ev => { lg.n1 = ev.target.value; winLabel(1); };
+    if ($("lgN2")) $("lgN2").oninput = ev => { lg.n2 = ev.target.value; winLabel(2); };
     $("lgReason").onchange = ev => lg.reason = ev.target.value;
     $("logBox").querySelectorAll("[data-w]").forEach(btn => btn.onclick = () => { lg.win = +btn.dataset.w; const pw = $("lgPw").value, rem = $("lgRem").checked; renderLog(true); $("lgPw").value = pw; $("lgRem").checked = rem; $("logBox").querySelector(`[data-w="${lg.win}"]`)?.focus(); });
     $("logForm").onsubmit = async ev => {
